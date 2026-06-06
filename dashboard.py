@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 from sqlalchemy import create_engine
@@ -5,8 +6,11 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta
 import time
 import yfinance as yf
+from dotenv import load_dotenv
 
-DB_URL = "postgresql://marketpulse:mpulse2024@localhost/marketpulse"
+load_dotenv()
+
+DB_URL = os.getenv("DB_URL", "postgresql://marketpulse:changeme@localhost/marketpulse")
 engine = create_engine(DB_URL)
 
 THEMES = {
@@ -37,7 +41,7 @@ def get_latest_prices():
                 pct = (current - previous) / previous * 100 if previous else 0
                 rows.append({'symbol': sym, 'close': current, 'pct': pct})
         return pd.DataFrame(rows)
-    except:
+    except Exception:
         return pd.DataFrame()
 
 def get_latest_signals():
@@ -47,7 +51,7 @@ def get_latest_signals():
             FROM signals
             ORDER BY symbol, timestamp DESC
         """, engine)
-    except:
+    except Exception:
         return pd.DataFrame()
 
 def theme_indicator(prices_df, signals_df, symbols):

@@ -11,7 +11,7 @@ load_dotenv('/opt/.env')
 
 SYMBOLS = os.getenv('SYMBOLS', 'EQX,MARA,RIOT,UEC,KGC').split(',')
 INTERVAL = 60
-DB_URL = "postgresql://marketpulse:mpulse2024@localhost/marketpulse"
+DB_URL = os.getenv("DB_URL", "postgresql://marketpulse:changeme@localhost/marketpulse")
 COOLDOWN_MINUTES = 30
 
 def get_engine():
