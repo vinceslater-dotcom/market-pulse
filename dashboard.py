@@ -1,4 +1,3 @@
-import os
 import streamlit as st
 import pandas as pd
 from sqlalchemy import create_engine
@@ -6,12 +5,9 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta
 import time
 import yfinance as yf
-from dotenv import load_dotenv
 
-load_dotenv()
-
-DB_URL = os.getenv("DB_URL", "postgresql://marketpulse:changeme@localhost/marketpulse")
-engine = create_engine(DB_URL)
+DB_URL = "postgresql://marketpulse:mpulse2024@localhost/marketpulse"
+engine = create_engine(DB_URL, pool_size=5, max_overflow=2, pool_pre_ping=True)
 
 THEMES = {
     "🚀 Space":        ["ASTS", "RKLB", "MNTS", "LUNR", "RDW"],
@@ -41,7 +37,7 @@ def get_latest_prices():
                 pct = (current - previous) / previous * 100 if previous else 0
                 rows.append({'symbol': sym, 'close': current, 'pct': pct})
         return pd.DataFrame(rows)
-    except Exception:
+    except:
         return pd.DataFrame()
 
 def get_latest_signals():
@@ -51,7 +47,7 @@ def get_latest_signals():
             FROM signals
             ORDER BY symbol, timestamp DESC
         """, engine)
-    except Exception:
+    except:
         return pd.DataFrame()
 
 def theme_indicator(prices_df, signals_df, symbols):
@@ -126,8 +122,8 @@ for theme_name, symbols in THEMES.items():
 
         cols = st.columns(len(symbols))
         for j, sym in enumerate(symbols):
-            p = sub[sub['symbol'] == sym]
-            s = sig_sub[sig_sub['symbol'] == sym]
+            p = sub[sub['symbol'] == sym] if not sub.empty and 'symbol' in sub.columns else pd.DataFrame()
+            s = sig_sub[sig_sub['symbol'] == sym] if not sig_sub.empty and 'symbol' in sig_sub.columns else pd.DataFrame()
             with cols[j]:
                 if not p.empty:
                     pct = float(p.iloc[0]['pct'])
@@ -243,5 +239,54 @@ fig_comp.update_layout(height=300, template='plotly_dark',
 st.plotly_chart(fig_comp, use_container_width=True)
 
 # Auto-refresh
+# ── SECTION 5 : ORDER BOT ──
+st.divider()
+st.subheader("🤖 Order Bot — Simulation DRY RUN")
+
+col1, col2, col3 = st.columns(3)
+try:
+    orders_all = pd.read_sql("SELECT * FROM orders", engine)
+    if not orders_all.empty:
+        open_orders = orders_all[orders_all['status'] == 'OPEN']
+        closed_orders = orders_all[orders_all['status'] == 'CLOSED']
+        total_pnl = closed_orders['pnl'].sum() if not closed_orders.empty else 0
+        col1.metric("Positions ouvertes", len(open_orders))
+        col2.metric("Trades fermés", len(closed_orders))
+        col3.metric("P&L total simulé", f"{total_pnl:+.2f}$")
+        if not open_orders.empty:
+            st.markdown("**Positions ouvertes**")
+            st.dataframe(open_orders[['symbol','quantity','entry_price','stop_loss','take_profit','created_at']], use_container_width=True)
+        if not closed_orders.empty:
+            st.markdown("**Historique des trades**")
+            st.dataframe(closed_orders[['symbol','quantity','entry_price','exit_price','pnl','closed_at']], use_container_width=True)
+    else:
+        st.info("Aucun ordre simulé — en attente de signaux à l'ouverture du marché (15h30).")
+except Exception as e:
+    st.warning(f"Order bot: {e}")
+
 time.sleep(1)
 st.rerun()
+
+
+# ── SECTION 5 : ORDER BOT ──
+st.divider()
+st.subheader("🤖 Order Bot — Simulation DRY RUN")
+
+col1, col2, col3 = st.columns(3)
+
+orders_all = pd.read_sql("SELECT * FROM orders", engine)
+if not orders_all.empty:
+    open_orders = orders_all[orders_all['status'] == 'OPEN']
+    closed_orders = orders_all[orders_all['status'] == 'CLOSED']
+    total_pnl = closed_orders['pnl'].sum() if not closed_orders.empty else 0
+    col1.metric("Positions ouvertes", len(open_orders))
+    col2.metric("Trades fermés", len(closed_orders))
+    col3.metric("P&L total simulé", f"{total_pnl:+.2f}$")
+    if not open_orders.empty:
+        st.markdown("**Positions ouvertes**")
+        st.dataframe(open_orders[['symbol','quantity','entry_price','stop_loss','take_profit','created_at']], use_container_width=True)
+    if not closed_orders.empty:
+        st.markdown("**Historique des trades**")
+        st.dataframe(closed_orders[['symbol','quantity','entry_price','exit_price','pnl','closed_at']], use_container_width=True)
+else:
+    st.info("Aucun ordre simulé — en attente de signaux à l'ouverture du marché (15h30).")
